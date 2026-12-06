@@ -124,10 +124,11 @@
             <p class="dash-main-subtitle">Pantau performa kasir, omset, dan laba bersih harian</p>
           </div>
           <div class="dash-header-actions">
-            <div class="dash-date-badge">
+            <label class="dash-date-badge" for="dash-date-picker" title="Klik untuk memilih tanggal dashboard">
               <i data-lucide="calendar"></i>
               <span id="current-date"></span>
-            </div>
+              <input type="date" id="dash-date-picker" class="dash-date-picker-overlay" aria-label="Pilih tanggal dashboard">
+            </label>
             <button class="dash-btn-open-pos" id="dash-btn-open-pos">
               <i data-lucide="shopping-bag"></i>
               <span>Buka Kasir</span>
@@ -189,7 +190,7 @@
               </div>
             </div>
             <div class="dash-stat-bottom">
-              <span class="dash-stat-subtext">F&B & Carwash aktif</span>
+              <span class="dash-stat-subtext" id="dash-cuci-units">Hari ini: 0 Mobil • 0 Motor</span>
             </div>
           </div>
 
@@ -332,10 +333,19 @@
       <section id="pos" class="page-view pos-layout">
         <div class="pos-products-area">
           <header class="pos-header">
-            <div class="pos-filters" style="margin-bottom:0;">
-              <button class="filter-btn active" data-filter="all">Semua</button>
-              <button class="filter-btn" data-filter="KAFE">Kafe</button>
-              <button class="filter-btn" data-filter="CUCI">Carwash</button>
+            <div class="pos-filters" role="radiogroup" aria-label="Filter kategori menu">
+              <button type="button" class="filter-btn active" data-filter="all" role="radio" aria-checked="true" tabindex="0">
+                <i data-lucide="layout-grid" aria-hidden="true"></i><span>Semua</span>
+              </button>
+              <button type="button" class="filter-btn" data-filter="KAFE" role="radio" aria-checked="false" tabindex="-1">
+                <i data-lucide="coffee" aria-hidden="true"></i><span>Kafe</span>
+              </button>
+              <button type="button" class="filter-btn" data-filter="CUCI_MOBIL" role="radio" aria-checked="false" tabindex="-1">
+                <i data-lucide="car" aria-hidden="true"></i><span>Cuci Mobil</span>
+              </button>
+              <button type="button" class="filter-btn" data-filter="CUCI_MOTOR" role="radio" aria-checked="false" tabindex="-1">
+                <i data-lucide="motorbike" aria-hidden="true"></i><span>Cuci Motor</span>
+              </button>
             </div>
             <div class="search-box">
               <i data-lucide="search"></i>
@@ -448,9 +458,9 @@
             <small style="color:var(--text-muted); font-size:11px;" id="hist-stat-kafe-count">0 Trx</small>
           </div>
           <div class="metric-item">
-            <div class="metric-label"><span class="metric-indicator indicator-wash"></span> Omset Carwash</div>
+            <div class="metric-label"><span class="metric-indicator indicator-wash"></span> Omset Cuci (Mobil & Motor)</div>
             <div class="metric-val" style="color:var(--carwash);" id="hist-stat-wash-omset">Rp 0</div>
-            <small style="color:var(--text-muted); font-size:11px;" id="hist-stat-wash-count">0 Trx</small>
+            <small style="color:var(--text-muted); font-size:11px;" id="hist-stat-wash-count">0 Mobil • 0 Motor</small>
           </div>
         </div>
 
@@ -462,8 +472,11 @@
           <button class="service-tab-btn" data-service="KAFE" id="tab-hist-kafe">
             <i data-lucide="coffee" style="width:15px;height:15px;"></i> Kafe F&B
           </button>
-          <button class="service-tab-btn" data-service="CUCI" id="tab-hist-cuci">
-            <i data-lucide="car" style="width:15px;height:15px;"></i> Carwash
+          <button class="service-tab-btn" data-service="CUCI_MOBIL" id="tab-hist-mobil">
+            <i data-lucide="car" style="width:15px;height:15px;"></i> Cuci Mobil
+          </button>
+          <button class="service-tab-btn" data-service="CUCI_MOTOR" id="tab-hist-motor">
+            <i data-lucide="motorbike" style="width:15px;height:15px;"></i> Cuci Motor
           </button>
         </div>
 
@@ -1022,9 +1035,9 @@
             <small style="color:var(--text-muted); font-size:11px;" id="rep-stat-margin">Margin: 0%</small>
           </div>
           <div class="metric-item">
-            <div class="metric-label"><span class="metric-indicator indicator-cafe"></span> Kafe vs Carwash</div>
+            <div class="metric-label"><span class="metric-indicator indicator-cafe"></span> Kafe vs Cuci (Mobil & Motor)</div>
             <div class="metric-val" style="font-size:15px; color:var(--text-main);" id="rep-stat-split-omset">Rp 0 / Rp 0</div>
-            <small style="color:var(--text-muted); font-size:11px;" id="rep-stat-split-count">0 Trx Kafe | 0 Trx Cuci</small>
+            <small style="color:var(--text-muted); font-size:11px;" id="rep-stat-split-count">0 Trx Kafe | 0 Mobil • 0 Motor</small>
           </div>
         </div>
 
@@ -1037,11 +1050,36 @@
             <i data-lucide="coffee" style="width:15px;height:15px;"></i> Rekap Kafe
           </button>
           <button class="service-tab-btn" data-report-service="CUCI" id="tab-rep-cuci">
-            <i data-lucide="car" style="width:15px;height:15px;"></i> Rekap Carwash
+            <i data-lucide="car" style="width:15px;height:15px;"></i> Rekap Cuci
+          </button>
+          <button class="service-tab-btn" data-report-service="WASH_UNITS" id="tab-rep-wash-units">
+            <i data-lucide="motorbike" style="width:15px;height:15px;"></i> Unit Mobil & Motor
           </button>
         </div>
 
         <div class="panel">
+          <!-- Toolbar Rekap Unit Mobil & Motor (Harian & Bulanan) -->
+          <div id="rep-wash-toolbar" style="display:none;">
+            <div class="wash-unit-toolbar">
+              <div class="wash-unit-controls">
+                <label class="wash-month-label" for="rep-wash-month">
+                  <span>Bulan:</span>
+                  <input type="month" id="rep-wash-month" class="wash-month-input">
+                </label>
+              </div>
+              <div class="service-filter-tabs" style="margin-bottom:0;">
+                <button type="button" class="service-tab-btn active" data-wash-granularity="DAILY" id="btn-wash-daily">
+                  Per Hari
+                </button>
+                <button type="button" class="service-tab-btn" data-wash-granularity="MONTHLY" id="btn-wash-monthly">
+                  Per Bulan
+                </button>
+              </div>
+            </div>
+            <div class="wash-summary-chips" id="rep-wash-summary-chips">
+              <!-- JS Render -->
+            </div>
+          </div>
           <div class="table-responsive">
             <table class="data-table">
               <thead id="thead-reports">
@@ -1339,7 +1377,8 @@
         <label>Kategori</label>
         <select id="input-menu-category">
           <option value="KAFE">Kafe</option>
-          <option value="CUCI">Carwash</option>
+          <option value="CUCI_MOBIL">Cuci Mobil</option>
+          <option value="CUCI_MOTOR">Cuci Motor</option>
         </select>
       </div>
       <div class="form-group">
@@ -1365,7 +1404,8 @@
         <label>Kategori</label>
         <select id="edit-menu-category">
           <option value="KAFE">Kafe</option>
-          <option value="CUCI">Carwash</option>
+          <option value="CUCI_MOBIL">Cuci Mobil</option>
+          <option value="CUCI_MOTOR">Cuci Motor</option>
         </select>
       </div>
       <div class="form-group">
@@ -1691,7 +1731,7 @@
         <label style="font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-secondary); margin-bottom:8px; display:block;">
           1. Pilih Rekapan Layanan
         </label>
-        <div class="export-options-grid service-options" style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;">
+        <div class="export-options-grid service-options" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(105px, 1fr)); gap:8px;">
           <div class="export-radio-card active" data-export-service="ALL" id="card-service-all">
             <i data-lucide="layers" style="width:20px;height:20px;"></i>
             <span class="card-title">Gabungan</span>
@@ -1702,10 +1742,15 @@
             <span class="card-title">Kafe F&B</span>
             <span class="card-desc">Makanan & Minuman</span>
           </div>
-          <div class="export-radio-card" data-export-service="CUCI" id="card-service-cuci">
+          <div class="export-radio-card" data-export-service="CUCI_MOBIL" id="card-service-mobil">
             <i data-lucide="car" style="width:20px;height:20px;"></i>
-            <span class="card-title">Carwash</span>
-            <span class="card-desc">Cuci Kendaraan</span>
+            <span class="card-title">Cuci Mobil</span>
+            <span class="card-desc">Carwash</span>
+          </div>
+          <div class="export-radio-card" data-export-service="CUCI_MOTOR" id="card-service-motor">
+            <i data-lucide="motorbike" style="width:20px;height:20px;"></i>
+            <span class="card-title">Cuci Motor</span>
+            <span class="card-desc">Motowash</span>
           </div>
         </div>
       </div>

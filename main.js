@@ -88,9 +88,9 @@ const defaultProducts = [
   { id: 3, name: 'Americano', price: 15000, category: 'KAFE' },
   { id: 4, name: 'Matcha Latte', price: 24000, category: 'KAFE' },
   { id: 5, name: 'Butter Croissant', price: 20000, category: 'KAFE' },
-  { id: 6, name: 'Cuci Mobil Hidrolik', price: 50000, category: 'CUCI' },
-  { id: 7, name: 'Cuci Motor Premium', price: 25000, category: 'CUCI' },
-  { id: 8, name: 'Wax Interior Mobil', price: 100000, category: 'CUCI' },
+  { id: 6, name: 'Cuci Mobil Hidrolik', price: 50000, category: 'CUCI_MOBIL' },
+  { id: 7, name: 'Cuci Motor Premium', price: 25000, category: 'CUCI_MOTOR' },
+  { id: 8, name: 'Wax Interior Mobil', price: 100000, category: 'CUCI_MOBIL' },
 ];
 
 const todayIso = new Date().toISOString().split('T')[0];
@@ -110,7 +110,7 @@ const defaultHistory = [
       { name: 'Caffe Latte', price: 22000, qty: 2, category: 'KAFE' },
       { name: 'Matcha Latte', price: 24000, qty: 1, category: 'KAFE' },
       { name: 'Butter Croissant', price: 20000, qty: 1, category: 'KAFE' },
-      { name: 'Wax Interior Mobil', price: 100000, qty: 1, category: 'CUCI' }
+      { name: 'Wax Interior Mobil', price: 100000, qty: 1, category: 'CUCI_MOBIL' }
     ],
     subtotal: 188000,
     tax: 17350,
@@ -128,7 +128,7 @@ const defaultHistory = [
     items: [
       { name: 'Caffe Latte', price: 22000, qty: 2, category: 'KAFE' },
       { name: 'Matcha Latte', price: 24000, qty: 1, category: 'KAFE' },
-      { name: 'Wax Interior Mobil', price: 100000, qty: 1, category: 'CUCI' }
+      { name: 'Wax Interior Mobil', price: 100000, qty: 1, category: 'CUCI_MOBIL' }
     ],
     subtotal: 168000,
     tax: 14040,
@@ -144,7 +144,7 @@ const defaultHistory = [
     method: 'QRIS',
     paymentMethod: 'QRIS',
     items: [
-      { name: 'Wax Interior Mobil', price: 100000, qty: 1, category: 'CUCI' },
+      { name: 'Wax Interior Mobil', price: 100000, qty: 1, category: 'CUCI_MOBIL' },
       { name: 'Matcha Latte', price: 24000, qty: 1, category: 'KAFE' },
       { name: 'Americano', price: 15000, qty: 1, category: 'KAFE' }
     ],
@@ -162,7 +162,7 @@ const defaultHistory = [
     method: 'TUNAI',
     paymentMethod: 'TUNAI',
     items: [
-      { name: 'Wax Interior Mobil', price: 100000, qty: 1, category: 'CUCI' },
+      { name: 'Wax Interior Mobil', price: 100000, qty: 1, category: 'CUCI_MOBIL' },
       { name: 'Caffe Latte', price: 22000, qty: 1, category: 'KAFE' },
       { name: 'Americano', price: 15000, qty: 1, category: 'KAFE' }
     ],
@@ -180,7 +180,7 @@ const defaultHistory = [
     method: 'TUNAI',
     paymentMethod: 'TUNAI',
     items: [
-      { name: 'Cuci Motor Premium', price: 25000, qty: 2, category: 'CUCI' },
+      { name: 'Cuci Motor Premium', price: 25000, qty: 2, category: 'CUCI_MOTOR' },
       { name: 'Matcha Latte', price: 24000, qty: 1, category: 'KAFE' },
       { name: 'Americano', price: 15000, qty: 1, category: 'KAFE' }
     ],
@@ -190,6 +190,26 @@ const defaultHistory = [
     total: 52170
   }
 ];
+
+function normalizeWashCategory(cat, itemName = '') {
+  if (cat === 'CUCI_MOBIL' || cat === 'CUCI_MOTOR' || cat === 'KAFE') return cat;
+  if (cat === 'CUCI') {
+    return String(itemName).toLowerCase().includes('motor') ? 'CUCI_MOTOR' : 'CUCI_MOBIL';
+  }
+  return 'KAFE';
+}
+
+function getCategoryBadgeInfo(cat) {
+  if (cat === 'CUCI_MOBIL') return { cls: 'CUCI_MOBIL', label: 'Mobil' };
+  if (cat === 'CUCI_MOTOR') return { cls: 'CUCI_MOTOR', label: 'Motor' };
+  if (cat === 'CUCI') return { cls: 'CUCI', label: 'Cuci' };
+  return { cls: 'KAFE', label: 'Kafe' };
+}
+
+function getCategoryTagHtml(cat) {
+  const info = getCategoryBadgeInfo(cat);
+  return `<span class="category-tag ${info.cls}">${info.label}</span>`;
+}
 
 function getTrxPaymentMethod(trx) {
   if (!trx || typeof trx !== 'object') return 'TUNAI';
@@ -202,6 +222,12 @@ function normalizeTransaction(trx) {
   const m = getTrxPaymentMethod(trx);
   trx.method = m;
   trx.paymentMethod = m;
+  if (Array.isArray(trx.items)) {
+    trx.items = trx.items.map(item => ({
+      ...item,
+      category: normalizeWashCategory(item.category, item.name)
+    }));
+  }
   return trx;
 }
 
@@ -263,7 +289,11 @@ const defaultUsers = [
 ];
 
 // Persistent State Instances
-let products = loadStorage(STORAGE_KEYS.PRODUCTS, defaultProducts);
+let products = loadStorage(STORAGE_KEYS.PRODUCTS, defaultProducts).map(p => ({
+  ...p,
+  category: normalizeWashCategory(p.category, p.name)
+}));
+saveStorage(STORAGE_KEYS.PRODUCTS, products);
 let history = loadStorage(STORAGE_KEYS.HISTORY, defaultHistory);
 if (!history || !Array.isArray(history) || history.length === 0) {
   history = JSON.parse(JSON.stringify(defaultHistory));
@@ -529,7 +559,7 @@ function renderPOS(filter = 'all', search = '') {
     card.onclick = () => addToCart(p.id);
     card.innerHTML = `
       <div class="pos-card-header">
-        <span class="category-tag ${p.category}">${p.category}</span>
+        ${getCategoryTagHtml(p.category)}
       </div>
       <div>
         <div class="pos-card-title">${p.name}</div>
@@ -540,11 +570,32 @@ function renderPOS(filter = 'all', search = '') {
   });
 }
 
-filterBtns.forEach(btn => {
+function selectPosFilter(targetBtn, focusBtn = false) {
+  filterBtns.forEach(b => {
+    const isActive = b === targetBtn;
+    b.classList.toggle('active', isActive);
+    b.setAttribute('aria-checked', String(isActive));
+    b.tabIndex = isActive ? 0 : -1;
+  });
+  if (focusBtn) targetBtn.focus();
+  renderPOS(targetBtn.dataset.filter, searchInput.value);
+}
+
+filterBtns.forEach((btn, idx) => {
   btn.addEventListener('click', (e) => {
-    filterBtns.forEach(b => b.classList.remove('active'));
-    e.target.classList.add('active');
-    renderPOS(e.target.dataset.filter, searchInput.value);
+    selectPosFilter(e.currentTarget);
+  });
+  btn.addEventListener('keydown', (e) => {
+    const list = Array.from(filterBtns);
+    let nextIdx = -1;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % list.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + list.length) % list.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = list.length - 1;
+    if (nextIdx >= 0) {
+      e.preventDefault();
+      selectPosFilter(list[nextIdx], true);
+    }
   });
 });
 
@@ -996,7 +1047,7 @@ function renderMenuTable() {
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td><strong>${p.name}</strong></td>
-      <td><span class="category-tag ${p.category}">${p.category}</span></td>
+      <td>${getCategoryTagHtml(p.category)}</td>
       <td>${formatRp(p.price)}</td>
       <td style="text-align:right;">
         <div style="display:flex; gap:6px; justify-content:flex-end;">
@@ -1033,7 +1084,7 @@ window.openEditMenu = (id) => {
   
   editingMenuId = id;
   document.getElementById('edit-menu-name').value = product.name;
-  document.getElementById('edit-menu-category').value = product.category;
+  document.getElementById('edit-menu-category').value = normalizeWashCategory(product.category, product.name);
   document.getElementById('edit-menu-price').value = product.price;
   document.getElementById('modal-edit-menu').classList.add('show');
 };
@@ -1091,25 +1142,35 @@ document.getElementById('btn-save-menu').addEventListener('click', () => {
 // --------------------------------------------------
 // History & Expenses Logic
 // --------------------------------------------------
-let currentHistoryFilter = 'ALL'; // 'ALL', 'KAFE', 'CUCI'
-let currentReportFilter = 'ALL';  // 'ALL', 'KAFE', 'CUCI'
+let currentHistoryFilter = 'ALL'; // 'ALL', 'KAFE', 'CUCI_MOBIL', 'CUCI_MOTOR'
+let currentReportFilter = 'ALL';  // 'ALL', 'KAFE', 'CUCI', 'WASH_UNITS'
+let currentWashGranularity = 'DAILY'; // 'DAILY', 'MONTHLY'
+let currentWashMonth = new Date().toISOString().slice(0, 7);
 
 function getTrxServices(trx) {
   let hasKafe = false;
-  let hasCuci = false;
+  let hasMobil = false;
+  let hasMotor = false;
   let kafeTotal = 0;
-  let cuciTotal = 0;
+  let mobilTotal = 0;
+  let motorTotal = 0;
   let kafeQty = 0;
-  let cuciQty = 0;
+  let mobilQty = 0;
+  let motorQty = 0;
 
   if (trx.items && trx.items.length > 0) {
     trx.items.forEach(item => {
       const amt = (Number(item.price) || 0) * (Number(item.qty) || 1);
       const q = Number(item.qty) || 1;
-      if (item.category === 'CUCI') {
-        hasCuci = true;
-        cuciTotal += amt;
-        cuciQty += q;
+      const cat = normalizeWashCategory(item.category, item.name);
+      if (cat === 'CUCI_MOBIL') {
+        hasMobil = true;
+        mobilTotal += amt;
+        mobilQty += q;
+      } else if (cat === 'CUCI_MOTOR') {
+        hasMotor = true;
+        motorTotal += amt;
+        motorQty += q;
       } else {
         hasKafe = true;
         kafeTotal += amt;
@@ -1118,9 +1179,16 @@ function getTrxServices(trx) {
     });
   } else {
     if (trx.type === 'Carwash' || trx.orderType === 'CARWASH') {
-      hasCuci = true;
-      cuciTotal = Number(trx.total) || 0;
-      cuciQty = 1;
+      const isMotorFallback = String(trx.ref || '').toLowerCase().includes('motor');
+      if (isMotorFallback) {
+        hasMotor = true;
+        motorTotal = Number(trx.total) || 0;
+        motorQty = 1;
+      } else {
+        hasMobil = true;
+        mobilTotal = Number(trx.total) || 0;
+        mobilQty = 1;
+      }
     } else {
       hasKafe = true;
       kafeTotal = Number(trx.total) || 0;
@@ -1128,7 +1196,24 @@ function getTrxServices(trx) {
     }
   }
 
-  return { hasKafe, hasCuci, kafeTotal, cuciTotal, kafeQty, cuciQty };
+  const hasCuci = hasMobil || hasMotor;
+  const cuciTotal = mobilTotal + motorTotal;
+  const cuciQty = mobilQty + motorQty;
+
+  return {
+    hasKafe,
+    hasCuci,
+    hasMobil,
+    hasMotor,
+    kafeTotal,
+    cuciTotal,
+    mobilTotal,
+    motorTotal,
+    kafeQty,
+    cuciQty,
+    mobilQty,
+    motorQty
+  };
 }
 
 function renderHistory() {
@@ -1143,7 +1228,8 @@ function renderHistory() {
   let kafeTrxCount = 0;
   let cuciTrxCount = 0;
   let kafeItemCount = 0;
-  let cuciUnitCount = 0;
+  let mobilUnitCount = 0;
+  let motorUnitCount = 0;
 
   history.forEach(trx => {
     allOmset += trx.total;
@@ -1156,7 +1242,8 @@ function renderHistory() {
     if (s.hasCuci) {
       cuciOmset += s.cuciTotal;
       cuciTrxCount++;
-      cuciUnitCount += s.cuciQty;
+      mobilUnitCount += s.mobilQty;
+      motorUnitCount += s.motorQty;
     }
   });
 
@@ -1173,32 +1260,39 @@ function renderHistory() {
   const histWashOmsetEl = document.getElementById('hist-stat-wash-omset');
   if (histWashOmsetEl) histWashOmsetEl.textContent = formatRp(cuciOmset);
   const histWashCountEl = document.getElementById('hist-stat-wash-count');
-  if (histWashCountEl) histWashCountEl.textContent = `${cuciTrxCount} Trx (${cuciUnitCount} unit)`;
+  if (histWashCountEl) histWashCountEl.textContent = `${mobilUnitCount} Mobil • ${motorUnitCount} Motor (${cuciTrxCount} Trx)`;
 
   // Filter based on active service tab
   let filtered = history;
   if (currentHistoryFilter === 'KAFE') {
     filtered = history.filter(h => getTrxServices(h).hasKafe);
+  } else if (currentHistoryFilter === 'CUCI_MOBIL') {
+    filtered = history.filter(h => getTrxServices(h).hasMobil);
+  } else if (currentHistoryFilter === 'CUCI_MOTOR') {
+    filtered = history.filter(h => getTrxServices(h).hasMotor);
   } else if (currentHistoryFilter === 'CUCI') {
     filtered = history.filter(h => getTrxServices(h).hasCuci);
   }
 
   if (filtered.length === 0) {
-    const filterName = currentHistoryFilter === 'KAFE' ? 'Kafe' : (currentHistoryFilter === 'CUCI' ? 'Carwash' : 'semua layanan');
+    const filterLabelMap = {
+      KAFE: 'Kafe',
+      CUCI_MOBIL: 'Cuci Mobil',
+      CUCI_MOTOR: 'Cuci Motor',
+      CUCI: 'Cuci Kendaraan'
+    };
+    const filterName = filterLabelMap[currentHistoryFilter] || 'semua layanan';
     tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:24px;">Belum ada riwayat transaksi untuk ${filterName}.</td></tr>`;
     return;
   }
   
   filtered.forEach(h => {
     const s = getTrxServices(h);
-    let serviceBadge = '';
-    if (s.hasKafe && s.hasCuci) {
-      serviceBadge = `<span class="category-tag KAFE">Kafe</span> <span class="category-tag CUCI" style="margin-left:2px;">Carwash</span>`;
-    } else if (s.hasKafe) {
-      serviceBadge = `<span class="category-tag KAFE">Kafe</span>`;
-    } else {
-      serviceBadge = `<span class="category-tag CUCI">Carwash</span>`;
-    }
+    const badges = [];
+    if (s.hasKafe) badges.push(getCategoryTagHtml('KAFE'));
+    if (s.hasMobil) badges.push(getCategoryTagHtml('CUCI_MOBIL'));
+    if (s.hasMotor) badges.push(getCategoryTagHtml('CUCI_MOTOR'));
+    const serviceBadge = badges.join(' ');
 
     const tr = document.createElement('tr');
     tr.innerHTML = `
@@ -1245,7 +1339,7 @@ window.openEditTrx = function(id) {
   const select = document.getElementById('edit-trx-add-product-select');
   if (select) {
     select.innerHTML = products.map(p => `
-      <option value="${p.id}">${p.name} (${p.category}) - ${formatRp(p.price)}</option>
+      <option value="${p.id}">${p.name} (${getCategoryBadgeInfo(p.category).label}) - ${formatRp(p.price)}</option>
     `).join('');
   }
 
@@ -3966,9 +4060,71 @@ window.deleteUser = function(userId) {
 // --------------------------------------------------
 // Reports Generation
 // --------------------------------------------------
+function formatMonthIndo(monthIso) {
+  if (!monthIso || !monthIso.includes('-')) return monthIso || '-';
+  const [y, m] = monthIso.split('-').map(Number);
+  if (!y || !m) return monthIso;
+  return new Date(y, m - 1, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+}
+
+function getWashCountsSummary(selectedMonthIso, sourceHistory = history) {
+  const monthKey = selectedMonthIso || new Date().toISOString().slice(0, 7);
+  const nowIso = new Date().toISOString().split('T')[0];
+
+  const today = { mobilQty: 0, motorQty: 0, mobilTotal: 0, motorTotal: 0 };
+  const dailyMap = {};
+  const monthlyMap = {};
+
+  (sourceHistory || []).forEach(trx => {
+    const s = getTrxServices(trx);
+    if (!s.hasCuci) return;
+
+    const iso = getTrxIsoDate(trx) || nowIso;
+    const trxMonth = iso.slice(0, 7);
+
+    if (iso === nowIso) {
+      today.mobilQty += s.mobilQty;
+      today.motorQty += s.motorQty;
+      today.mobilTotal += s.mobilTotal;
+      today.motorTotal += s.motorTotal;
+    }
+
+    if (trxMonth === monthKey) {
+      if (!dailyMap[iso]) {
+        dailyMap[iso] = { isoDate: iso, mobilQty: 0, motorQty: 0, omset: 0 };
+      }
+      dailyMap[iso].mobilQty += s.mobilQty;
+      dailyMap[iso].motorQty += s.motorQty;
+      dailyMap[iso].omset += s.cuciTotal;
+    }
+
+    if (!monthlyMap[trxMonth]) {
+      monthlyMap[trxMonth] = { monthIso: trxMonth, mobilQty: 0, motorQty: 0, omset: 0 };
+    }
+    monthlyMap[trxMonth].mobilQty += s.mobilQty;
+    monthlyMap[trxMonth].motorQty += s.motorQty;
+    monthlyMap[trxMonth].omset += s.cuciTotal;
+  });
+
+  const dailyRows = Object.values(dailyMap).sort((a, b) => b.isoDate.localeCompare(a.isoDate));
+  const monthlyRows = Object.values(monthlyMap).sort((a, b) => b.monthIso.localeCompare(a.monthIso));
+
+  const monthTotal = dailyRows.reduce(
+    (acc, r) => ({
+      mobilQty: acc.mobilQty + r.mobilQty,
+      motorQty: acc.motorQty + r.motorQty,
+      omset: acc.omset + r.omset
+    }),
+    { mobilQty: 0, motorQty: 0, omset: 0 }
+  );
+
+  return { monthKey, today, monthTotal, dailyRows, monthlyRows };
+}
+
 function renderReports() {
   const thead = document.getElementById('thead-reports');
   const tbody = document.getElementById('table-reports');
+  const washToolbar = document.getElementById('rep-wash-toolbar');
   if (!tbody || !thead) return;
   tbody.innerHTML = '';
 
@@ -3979,6 +4135,8 @@ function renderReports() {
   let cuciTrxCount = 0;
   let kafeItemsSold = 0;
   let cuciUnitsDone = 0;
+  let mobilUnitsDone = 0;
+  let motorUnitsDone = 0;
 
   const topKafeMap = {};
   const topCuciMap = {};
@@ -3995,13 +4153,16 @@ function renderReports() {
       totalCuci += s.cuciTotal;
       cuciTrxCount++;
       cuciUnitsDone += s.cuciQty;
+      mobilUnitsDone += s.mobilQty;
+      motorUnitsDone += s.motorQty;
     }
 
     if (trx.items) {
       trx.items.forEach(item => {
-        if (item.category === 'KAFE') {
+        const cat = normalizeWashCategory(item.category, item.name);
+        if (cat === 'KAFE') {
           topKafeMap[item.name] = (topKafeMap[item.name] || 0) + item.qty;
-        } else if (item.category === 'CUCI') {
+        } else {
           topCuciMap[item.name] = (topCuciMap[item.name] || 0) + item.qty;
         }
       });
@@ -4050,12 +4211,109 @@ function renderReports() {
   const repSplitOmsetEl = document.getElementById('rep-stat-split-omset');
   if (repSplitOmsetEl) repSplitOmsetEl.textContent = `${formatRp(totalKafe)} / ${formatRp(totalCuci)}`;
   const repSplitCountEl = document.getElementById('rep-stat-split-count');
-  if (repSplitCountEl) repSplitCountEl.textContent = `${kafeTrxCount} Trx Kafe | ${cuciTrxCount} Trx Cuci`;
+  if (repSplitCountEl) repSplitCountEl.textContent = `${kafeTrxCount} Trx Kafe | ${mobilUnitsDone} Mobil • ${motorUnitsDone} Motor`;
 
   const today = new Date().toLocaleDateString('id-ID');
 
+  if (washToolbar) {
+    washToolbar.style.display = currentReportFilter === 'WASH_UNITS' ? 'block' : 'none';
+  }
+
   // Render Table Head & Body based on currentReportFilter
-  if (currentReportFilter === 'KAFE') {
+  if (currentReportFilter === 'WASH_UNITS') {
+    const monthInput = document.getElementById('rep-wash-month');
+    if (monthInput && monthInput.value !== currentWashMonth) {
+      monthInput.value = currentWashMonth;
+    }
+
+    const summary = getWashCountsSummary(currentWashMonth);
+    const chipsEl = document.getElementById('rep-wash-summary-chips');
+    if (chipsEl) {
+      chipsEl.innerHTML = `
+        <div class="wash-summary-chip">
+          <span>Hari Ini:</span>
+          <strong>${summary.today.mobilQty} Mobil</strong>
+          <span>•</span>
+          <strong>${summary.today.motorQty} Motor</strong>
+        </div>
+        <div class="wash-summary-chip">
+          <span>${formatMonthIndo(summary.monthKey)}:</span>
+          <strong>${summary.monthTotal.mobilQty} Mobil</strong>
+          <span>•</span>
+          <strong>${summary.monthTotal.motorQty} Motor</strong>
+          <span>(Total ${summary.monthTotal.mobilQty + summary.monthTotal.motorQty} unit)</span>
+        </div>
+      `;
+    }
+
+    if (currentWashGranularity === 'MONTHLY') {
+      thead.innerHTML = `
+        <tr>
+          <th>Bulan</th>
+          <th>Cuci Mobil (Unit)</th>
+          <th>Cuci Motor (Unit)</th>
+          <th>Total Kendaraan</th>
+          <th>Omset Cuci</th>
+        </tr>
+      `;
+      if (summary.monthlyRows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--text-muted); padding:24px;">Belum ada data pencatatan cuci mobil atau motor.</td></tr>`;
+        return;
+      }
+      const grand = summary.monthlyRows.reduce(
+        (acc, r) => ({ mobil: acc.mobil + r.mobilQty, motor: acc.motor + r.motorQty, omset: acc.omset + r.omset }),
+        { mobil: 0, motor: 0, omset: 0 }
+      );
+      tbody.innerHTML = summary.monthlyRows.map(r => `
+        <tr>
+          <td><strong>${formatMonthIndo(r.monthIso)}</strong></td>
+          <td class="font-numeric">${getCategoryTagHtml('CUCI_MOBIL')} <strong>${r.mobilQty} Mobil</strong></td>
+          <td class="font-numeric">${getCategoryTagHtml('CUCI_MOTOR')} <strong>${r.motorQty} Motor</strong></td>
+          <td class="font-numeric"><strong>${r.mobilQty + r.motorQty} Unit</strong></td>
+          <td class="font-numeric" style="font-weight:700; color:var(--text-main);">${formatRp(r.omset)}</td>
+        </tr>
+      `).join('') + `
+        <tr style="background:var(--surface-subtle); font-weight:700;">
+          <td>TOTAL KESELURUHAN</td>
+          <td class="font-numeric">${grand.mobil} Mobil</td>
+          <td class="font-numeric">${grand.motor} Motor</td>
+          <td class="font-numeric">${grand.mobil + grand.motor} Unit</td>
+          <td class="font-numeric">${formatRp(grand.omset)}</td>
+        </tr>
+      `;
+    } else {
+      thead.innerHTML = `
+        <tr>
+          <th>Tanggal</th>
+          <th>Cuci Mobil (Unit)</th>
+          <th>Cuci Motor (Unit)</th>
+          <th>Total Kendaraan</th>
+          <th>Omset Cuci</th>
+        </tr>
+      `;
+      if (summary.dailyRows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--text-muted); padding:24px;">Belum ada pencatatan cuci mobil atau motor pada ${formatMonthIndo(summary.monthKey)}.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = summary.dailyRows.map(r => `
+        <tr>
+          <td><strong>${formatDateIndo(r.isoDate)}</strong></td>
+          <td class="font-numeric">${getCategoryTagHtml('CUCI_MOBIL')} <strong>${r.mobilQty} Mobil</strong></td>
+          <td class="font-numeric">${getCategoryTagHtml('CUCI_MOTOR')} <strong>${r.motorQty} Motor</strong></td>
+          <td class="font-numeric"><strong>${r.mobilQty + r.motorQty} Unit</strong></td>
+          <td class="font-numeric" style="font-weight:700; color:var(--text-main);">${formatRp(r.omset)}</td>
+        </tr>
+      `).join('') + `
+        <tr style="background:var(--surface-subtle); font-weight:700;">
+          <td>TOTAL ${formatMonthIndo(summary.monthKey).toUpperCase()}</td>
+          <td class="font-numeric">${summary.monthTotal.mobilQty} Mobil</td>
+          <td class="font-numeric">${summary.monthTotal.motorQty} Motor</td>
+          <td class="font-numeric">${summary.monthTotal.mobilQty + summary.monthTotal.motorQty} Unit</td>
+          <td class="font-numeric">${formatRp(summary.monthTotal.omset)}</td>
+        </tr>
+      `;
+    }
+  } else if (currentReportFilter === 'KAFE') {
     thead.innerHTML = `
       <tr>
         <th>Periode</th>
@@ -4083,17 +4341,17 @@ function renderReports() {
       <tr>
         <th>Periode</th>
         <th>Jml Transaksi Cuci</th>
-        <th>Unit Kendaraan Dicuci</th>
-        <th>Total Omset Carwash</th>
+        <th>Unit Kendaraan (Mobil & Motor)</th>
+        <th>Total Omset Cuci</th>
         <th>Biaya Bahan Sabun & Cuci</th>
-        <th>Estimasi Laba Carwash</th>
+        <th>Estimasi Laba Cuci</th>
       </tr>
     `;
     tbody.innerHTML = `
       <tr>
         <td><strong>Hari Ini (${today})</strong></td>
-        <td><span class="category-tag CUCI">Carwash</span> ${cuciTrxCount} Transaksi</td>
-        <td><strong>${cuciUnitsDone} Kendaraan</strong></td>
+        <td><span class="category-tag CUCI_MOBIL">Cuci</span> ${cuciTrxCount} Transaksi</td>
+        <td class="font-numeric"><strong>${cuciUnitsDone} Unit</strong> <small style="color:var(--text-muted);">(${mobilUnitsDone} Mobil • ${motorUnitsDone} Motor)</small></td>
         <td style="color:var(--text-main); font-weight:700;">${formatRp(totalCuci)}</td>
         <td style="color:var(--danger); font-weight:600;">-${formatRp(totalCuciExpense)}</td>
         <td style="color:${netCuci >= 0 ? 'var(--success)' : 'var(--danger)'}; font-size:15px; font-weight:700;">
@@ -4108,7 +4366,7 @@ function renderReports() {
         <th>Periode</th>
         <th>Total Transaksi</th>
         <th>Porsi Kafe</th>
-        <th>Porsi Carwash</th>
+        <th>Porsi Cuci (Mobil & Motor)</th>
         <th>Total Omset (Kotor)</th>
         <th>Total Biaya Operasional</th>
         <th>Estimasi Laba Bersih</th>
@@ -4119,7 +4377,7 @@ function renderReports() {
         <td><strong>Hari Ini (${today})</strong></td>
         <td>${history.length} Transaksi</td>
         <td><span class="category-tag KAFE">Kafe</span> <strong>${formatRp(totalKafe)}</strong></td>
-        <td><span class="category-tag CUCI">Carwash</span> <strong>${formatRp(totalCuci)}</strong></td>
+        <td><span class="category-tag CUCI_MOBIL">Cuci</span> <strong>${formatRp(totalCuci)}</strong> <small style="color:var(--text-muted);">(${mobilUnitsDone} Mobil • ${motorUnitsDone} Motor)</small></td>
         <td style="font-weight:700; color:var(--text-main);">${formatRp(totalOmset)}</td>
         <td style="color:var(--danger); font-weight:600;">-${formatRp(totalExpenseAll)}</td>
         <td style="color:${netProfitAll >= 0 ? 'var(--success)' : 'var(--danger)'}; font-size:16px; font-weight:700;">
@@ -4135,11 +4393,33 @@ function renderReports() {
 // --------------------------------------------------
 let currentTrendView = 'today';
 let currentCompView = 'service';
+let activeDashboardDate = new Date().toISOString().split('T')[0];
 let dashboardListenersInitialized = false;
+
+function formatDashDateLong(isoDate) {
+  if (!isoDate || !isoDate.includes('-')) {
+    return new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  }
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+}
 
 function initDashboardInteractions() {
   if (dashboardListenersInitialized) return;
   dashboardListenersInitialized = true;
+
+  const dashDatePicker = document.getElementById('dash-date-picker');
+  const dashDateBadge = document.querySelector('.dash-date-badge');
+  if (dashDatePicker) {
+    dashDatePicker.value = activeDashboardDate;
+    dashDatePicker.addEventListener('change', (e) => {
+      activeDashboardDate = e.target.value || new Date().toISOString().split('T')[0];
+      updateDashboardStats();
+    });
+    dashDateBadge?.addEventListener('click', () => {
+      try { dashDatePicker.showPicker?.(); } catch (_) {}
+    });
+  }
 
   document.getElementById('dash-btn-open-pos')?.addEventListener('click', () => {
     document.querySelector('.nav-item[data-target="pos"]')?.click();
@@ -4186,8 +4466,7 @@ function initDashboardInteractions() {
   });
 
   document.getElementById('dash-act-rekap')?.addEventListener('click', () => {
-    const modal = document.getElementById('modal-export-report');
-    if (modal) modal.classList.add('show');
+    openExportReportModal();
   });
 
   document.getElementById('dash-link-kelola-menu')?.addEventListener('click', () => {
@@ -4490,23 +4769,35 @@ function renderDonutChart(totalKafe, totalCuci, historyToday, viewMode) {
 function updateDashboardStats() {
   initDashboardInteractions();
 
-  const todayIso = new Date().toISOString().split('T')[0];
-  const todayFormatted = new Date().toLocaleDateString('id-ID');
+  const nowIso = new Date().toISOString().split('T')[0];
+  const targetIso = activeDashboardDate || nowIso;
+  const [ty, tm, td] = targetIso.split('-').map(Number);
+  const targetDateObj = (ty && tm && td) ? new Date(ty, tm - 1, td) : new Date();
+  const targetFormatted = targetDateObj.toLocaleDateString('id-ID');
 
-  // Filter transactions for today
+  const dashDateLabel = document.getElementById('current-date');
+  if (dashDateLabel) dashDateLabel.textContent = formatDashDateLong(targetIso);
+  const dashDatePicker = document.getElementById('dash-date-picker');
+  if (dashDatePicker && dashDatePicker.value !== targetIso) dashDatePicker.value = targetIso;
+
+  // Filter transactions for selected dashboard date
   const historyToday = history.filter(trx => {
     const trxIso = getTrxIsoDate(trx);
-    if (trxIso) return trxIso === todayIso;
-    if (trx.date) return trx.date === todayFormatted;
+    if (trxIso) return trxIso === targetIso;
+    if (trx.date) return trx.date === targetFormatted;
     if (trx.timestamp) {
-      return new Date(trx.timestamp).toDateString() === new Date().toDateString();
+      return new Date(trx.timestamp).toDateString() === targetDateObj.toDateString();
     }
-    return true;
+    return false;
   });
 
   let totalKafe = 0;
   let totalCuci = 0;
-  let totalExpense = expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+  let mobilToday = 0;
+  let motorToday = 0;
+  let totalExpense = expenses
+    .filter(e => (e.isoDate || '') === targetIso || e.date === targetFormatted)
+    .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
   
   const productCountMap = {};
   products.forEach(p => productCountMap[p.name] = { name: p.name, qty: 0 });
@@ -4515,6 +4806,8 @@ function updateDashboardStats() {
     const s = getTrxServices(trx);
     totalKafe += s.kafeTotal;
     totalCuci += s.cuciTotal;
+    mobilToday += s.mobilQty;
+    motorToday += s.motorQty;
 
     if (trx.items && trx.items.length > 0) {
       trx.items.forEach(item => {
@@ -4553,6 +4846,12 @@ function updateDashboardStats() {
 
   const dashCuciEl = document.getElementById('dash-cuci');
   if (dashCuciEl) dashCuciEl.textContent = formatRp(totalCuci);
+
+  const dashCuciUnitsEl = document.getElementById('dash-cuci-units');
+  if (dashCuciUnitsEl) {
+    const unitPrefix = targetIso === nowIso ? 'Hari ini' : formatDateIndo(targetIso);
+    dashCuciUnitsEl.textContent = `${unitPrefix}: ${mobilToday} Mobil • ${motorToday} Motor`;
+  }
 
   const dashLegendKafe = document.getElementById('dash-legend-kafe');
   if (dashLegendKafe) dashLegendKafe.textContent = formatRp(totalKafe);
@@ -4680,6 +4979,8 @@ function filterTransactionsForExport(service, period, customStart, customEnd) {
     // 1. Service filter
     const s = getTrxServices(trx);
     if (service === 'KAFE' && !s.hasKafe) return false;
+    if (service === 'CUCI_MOBIL' && !s.hasMobil) return false;
+    if (service === 'CUCI_MOTOR' && !s.hasMotor) return false;
     if (service === 'CUCI' && !s.hasCuci) return false;
 
     // 2. Period filter
@@ -4735,8 +5036,52 @@ function getPeriodLabel(period, customStart, customEnd) {
 
 function getServiceLabel(service) {
   if (service === 'KAFE') return 'Kafe F&B';
-  if (service === 'CUCI') return 'Carwash (Cuci Kendaraan)';
+  if (service === 'CUCI_MOBIL') return 'Cuci Mobil (Carwash)';
+  if (service === 'CUCI_MOTOR') return 'Cuci Motor (Motowash)';
+  if (service === 'CUCI') return 'Cuci Kendaraan (Mobil & Motor)';
   return 'Gabungan (Semua Layanan)';
+}
+
+function buildExportTrxRow(trx, service) {
+  const s = getTrxServices(trx);
+  let displayTotal = trx.total;
+  let relevantItems = trx.items || [];
+  let kategoriLayanan = 'Kafe F&B';
+  let mobilQty = s.mobilQty;
+  let motorQty = s.motorQty;
+
+  if (service === 'KAFE') {
+    displayTotal = s.kafeTotal;
+    relevantItems = relevantItems.filter(i => normalizeWashCategory(i.category, i.name) === 'KAFE');
+    kategoriLayanan = 'Kafe F&B';
+    mobilQty = 0;
+    motorQty = 0;
+  } else if (service === 'CUCI_MOBIL') {
+    displayTotal = s.mobilTotal;
+    relevantItems = relevantItems.filter(i => normalizeWashCategory(i.category, i.name) === 'CUCI_MOBIL');
+    kategoriLayanan = 'Cuci Mobil';
+    motorQty = 0;
+  } else if (service === 'CUCI_MOTOR') {
+    displayTotal = s.motorTotal;
+    relevantItems = relevantItems.filter(i => normalizeWashCategory(i.category, i.name) === 'CUCI_MOTOR');
+    kategoriLayanan = 'Cuci Motor';
+    mobilQty = 0;
+  } else if (service === 'CUCI') {
+    displayTotal = s.cuciTotal;
+    relevantItems = relevantItems.filter(i => normalizeWashCategory(i.category, i.name) !== 'KAFE');
+    const parts = [];
+    if (s.hasMobil) parts.push('Mobil');
+    if (s.hasMotor) parts.push('Motor');
+    kategoriLayanan = parts.join(' + ') || 'Cuci';
+  } else {
+    const parts = [];
+    if (s.hasKafe) parts.push('Kafe');
+    if (s.hasMobil) parts.push('Mobil');
+    if (s.hasMotor) parts.push('Motor');
+    kategoriLayanan = parts.join(' + ') || 'Kafe F&B';
+  }
+
+  return { displayTotal, relevantItems, kategoriLayanan, mobilQty, motorQty };
 }
 
 function updateExportModalPreview() {
@@ -4746,14 +5091,7 @@ function updateExportModalPreview() {
   
   let totalFiltered = 0;
   matching.forEach(trx => {
-    const s = getTrxServices(trx);
-    if (exportSelectedService === 'KAFE') {
-      totalFiltered += s.kafeTotal;
-    } else if (exportSelectedService === 'CUCI') {
-      totalFiltered += s.cuciTotal;
-    } else {
-      totalFiltered += trx.total;
-    }
+    totalFiltered += buildExportTrxRow(trx, exportSelectedService).displayTotal;
   });
 
   const countEl = document.getElementById('export-matched-count');
@@ -4778,8 +5116,10 @@ function updateExportModalPreview() {
 
 function openExportReportModal() {
   // Sync selected service with current report tab if available
-  if (currentReportFilter && ['ALL', 'KAFE', 'CUCI'].includes(currentReportFilter)) {
+  if (currentReportFilter && ['ALL', 'KAFE', 'CUCI_MOBIL', 'CUCI_MOTOR'].includes(currentReportFilter)) {
     exportSelectedService = currentReportFilter;
+  } else if (currentReportFilter === 'CUCI' || currentReportFilter === 'WASH_UNITS') {
+    exportSelectedService = 'ALL';
   }
   
   // Set active classes on service cards
@@ -4876,50 +5216,36 @@ async function generatePdfReport(matchingTrx, service, periodLabel) {
 
     // Table Data Construction
     let grandTotal = 0;
+    let totalMobilUnits = 0;
+    let totalMotorUnits = 0;
     const tableData = matchingTrx.map((trx, index) => {
-      const s = getTrxServices(trx);
-      let displayTotal = trx.total;
-      let relevantItems = trx.items || [];
-      let kategoriLayanan = 'Kafe';
-
-      if (service === 'KAFE') {
-        displayTotal = s.kafeTotal;
-        relevantItems = relevantItems.filter(i => i.category === 'KAFE');
-        kategoriLayanan = 'Kafe F&B';
-      } else if (service === 'CUCI') {
-        displayTotal = s.cuciTotal;
-        relevantItems = relevantItems.filter(i => i.category === 'CUCI');
-        kategoriLayanan = 'Carwash';
-      } else {
-        if (s.hasKafe && s.hasCuci) {
-          kategoriLayanan = 'Kafe + Cuci';
-        } else if (s.hasCuci) {
-          kategoriLayanan = 'Carwash';
-        } else {
-          kategoriLayanan = 'Kafe F&B';
-        }
-      }
-
-      grandTotal += displayTotal;
-      const itemsSummary = relevantItems.map(i => `${i.qty}x ${i.name}`).join(', ') || '-';
+      const row = buildExportTrxRow(trx, service);
+      grandTotal += row.displayTotal;
+      totalMobilUnits += row.mobilQty;
+      totalMotorUnits += row.motorQty;
+      const itemsSummary = row.relevantItems.map(i => `${i.qty}x ${i.name}`).join(', ') || '-';
 
       return [
         index + 1,
         trx.id,
         `${trx.date}\n${trx.time} (${trx.type})`,
-        kategoriLayanan,
+        row.kategoriLayanan,
         itemsSummary,
         getTrxPaymentMethod(trx),
-        formatRp(displayTotal)
+        formatRp(row.displayTotal)
       ];
     });
+
+    const unitFooterNote = (totalMobilUnits > 0 || totalMotorUnits > 0)
+      ? `TOTAL (${totalMobilUnits} Mobil • ${totalMotorUnits} Motor)`
+      : 'TOTAL REKAPITULASI PENJUALAN';
 
     autoTable(doc, {
       startY: 50,
       head: [['No', 'ID Trx', 'Waktu & Tipe', 'Kategori', 'Rincian Item / Pesanan', 'Metode', 'Subtotal']],
       body: tableData.length > 0 ? tableData : [['-', '-', '-', '-', 'Tidak ada data transaksi.', '-', 'Rp 0']],
       foot: [
-        ['', '', '', '', 'TOTAL REKAPITULASI PENJUALAN', '', formatRp(grandTotal)]
+        ['', '', '', '', unitFooterNote, '', formatRp(grandTotal)]
       ],
       theme: 'grid',
       headStyles: {
@@ -4997,33 +5323,15 @@ async function generateExcelReport(matchingTrx, service, periodLabel) {
   const exportTimestamp = now.toLocaleDateString('id-ID') + ' ' + now.toLocaleTimeString('id-ID');
 
   let grandTotal = 0;
+  let totalMobilUnits = 0;
+  let totalMotorUnits = 0;
 
   const rows = matchingTrx.map((trx, index) => {
-    const s = getTrxServices(trx);
-    let displayTotal = trx.total;
-    let relevantItems = trx.items || [];
-    let kategoriLayanan = 'Kafe';
-
-    if (service === 'KAFE') {
-      displayTotal = s.kafeTotal;
-      relevantItems = relevantItems.filter(i => i.category === 'KAFE');
-      kategoriLayanan = 'Kafe F&B';
-    } else if (service === 'CUCI') {
-      displayTotal = s.cuciTotal;
-      relevantItems = relevantItems.filter(i => i.category === 'CUCI');
-      kategoriLayanan = 'Carwash';
-    } else {
-      if (s.hasKafe && s.hasCuci) {
-        kategoriLayanan = 'Kafe + Carwash';
-      } else if (s.hasCuci) {
-        kategoriLayanan = 'Carwash';
-      } else {
-        kategoriLayanan = 'Kafe F&B';
-      }
-    }
-
-    grandTotal += displayTotal;
-    const itemsText = relevantItems.map(i => `${i.qty}x ${i.name} (@Rp ${i.price.toLocaleString('id-ID')})`).join('; ');
+    const row = buildExportTrxRow(trx, service);
+    grandTotal += row.displayTotal;
+    totalMobilUnits += row.mobilQty;
+    totalMotorUnits += row.motorQty;
+    const itemsText = row.relevantItems.map(i => `${i.qty}x ${i.name} (@Rp ${i.price.toLocaleString('id-ID')})`).join('; ');
 
     return `
       <tr>
@@ -5033,10 +5341,10 @@ async function generateExcelReport(matchingTrx, service, periodLabel) {
         <td style="text-align:center;">${trx.time}</td>
         <td>${trx.type}</td>
         <td>${trx.ref || '-'}</td>
-        <td>${kategoriLayanan}</td>
+        <td>${row.kategoriLayanan}</td>
         <td>${itemsText}</td>
         <td style="text-align:center;">${getTrxPaymentMethod(trx)}</td>
-        <td style="text-align:right;">${displayTotal}</td>
+        <td style="text-align:right;">${row.displayTotal}</td>
       </tr>
     `;
   }).join('');
@@ -5105,7 +5413,9 @@ async function generateExcelReport(matchingTrx, service, periodLabel) {
         <tr>
           <td class="meta-label">Waktu Ekspor:</td>
           <td colspan="3">${exportTimestamp} WIB</td>
-          <td colspan="6"></td>
+          <td class="meta-label">Unit Cuci:</td>
+          <td>${totalMobilUnits} Mobil • ${totalMotorUnits} Motor</td>
+          <td colspan="4"></td>
         </tr>
         <tr><td colspan="10"></td></tr>
         <thead>
@@ -5277,6 +5587,23 @@ document.querySelectorAll('.service-tab-btn[data-report-service]').forEach(btn =
   });
 });
 
+// Wash Unit Report Month & Granularity Controls
+document.getElementById('rep-wash-month')?.addEventListener('change', (e) => {
+  if (e.target.value) {
+    currentWashMonth = e.target.value;
+    renderReports();
+  }
+});
+
+document.querySelectorAll('.service-tab-btn[data-wash-granularity]').forEach(btn => {
+  btn.addEventListener('click', (e) => {
+    document.querySelectorAll('.service-tab-btn[data-wash-granularity]').forEach(b => b.classList.remove('active'));
+    e.currentTarget.classList.add('active');
+    currentWashGranularity = e.currentTarget.dataset.washGranularity;
+    renderReports();
+  });
+});
+
 // Expense Filter Tabs & Touch-Scrollable Filter Chips
 document.querySelectorAll('.filter-chip[data-expense-filter], .service-tab-btn[data-expense-filter]').forEach(btn => {
   btn.addEventListener('click', (e) => {
@@ -5297,7 +5624,10 @@ window.addEventListener('storage', (e) => {
     renderReports();
   }
   if (e.key === STORAGE_KEYS.PRODUCTS) {
-    products = loadStorage(STORAGE_KEYS.PRODUCTS, defaultProducts);
+    products = loadStorage(STORAGE_KEYS.PRODUCTS, defaultProducts).map(p => ({
+      ...p,
+      category: normalizeWashCategory(p.category, p.name)
+    }));
     renderPOS();
     renderMenuTable();
   }
